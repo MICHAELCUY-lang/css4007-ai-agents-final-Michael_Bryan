@@ -1,0 +1,14 @@
+{
+  "start_date": "2026-12-01",
+  "end_date": "2026-12-03",
+  "assignments": [
+    {"id": "ai-workflow", "title": "AI workflow implementation", "course": "CSS4007", "deadline": "2026-12-02", "estimated_minutes": 120},
+    {"id": "devops-review", "title": "DevOps review", "course": "DevOps", "deadline": "2026-12-02", "estimated_minutes": 60},
+    {"id": "ai-notes", "title": "Review agent notes", "course": "CSS4007", "deadline": "2026-12-03", "estimated_minutes": 60}
+  ],
+  "availability": [
+    {"date": "2026-12-01", "minutes": 90},
+    {"date": "2026-12-02", "minutes": 90},
+    {"date": "2026-12-03", "minutes": 60}
+  ]
+}

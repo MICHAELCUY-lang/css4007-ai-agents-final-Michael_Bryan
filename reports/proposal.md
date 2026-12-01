@@ -27,7 +27,8 @@ C — Intermediate. The model will decide whether to look up assignments, calcul
 
 | Function | Purpose | Input | Output | Dependencies |
 | --- | --- | --- | --- | --- |
-| `planStudy(request)` | Answer a study-planning request and coordinate tool calls | Natural-language request | Advice or a plan with sessions and any remaining work | Model client, tool registry, plan validator |
+| `planStudy(request)` | Answer a direct study question without tools | Natural-language request | Study advice | Model client |
+| `runStudyAgent(request, options)` | Coordinate model-selected tools and optional validated scheduling | Natural-language request and schedule option | Grounded answer or validated plan, status, and trace | Model client, tool registry, allocator, validator |
 | `complete(messages, tools)` | Send chat context and registered tool definitions to the model | Chat messages and optional tool definitions | Text and model-selected tool calls | Node.js fetch and Ollama |
 | `list_assignments(start_date, end_date)` | Find assignments due within an inclusive date range | ISO calendar dates | Assignment IDs, courses, deadlines and estimated minutes | Local assignments JSON |
 | `get_study_capacity(start_date, end_date)` | Retrieve available study minutes for a date range | ISO calendar dates | Daily minutes and their sum, with unknown days identified | Local availability JSON |
@@ -63,6 +64,8 @@ flowchart TD
 Week 12 implementation: the model returns a validated assignment priority list. Application code allocates sessions by earliest deadline, uses model priority for tied deadlines, and validates the resulting dates and minute totals. Initial live failures with model-generated sessions motivated this change. Registering and executing model-selected data tools remains Week 13 work.
 
 Week 13 implementation: `--agent` registers both data tools, executes the model's native tool calls, returns real data or errors in tool messages, and records execution logs. The model can answer without tools. The separate `--plan` path continues to provide strict schedule validation.
+
+Week 14 implementation (December 1): `--agent --schedule` creates a validated timetable only after matching successful data-tool results. Unresolved tool errors and incomplete planning inputs produce explicit failure/blocked outcomes, and corrected calls can recover. The live evaluation uses the existing Qwen3 0.6B model.
 
 ## Example Requests
 

@@ -6,6 +6,8 @@ The same files supply the Week 13 agent's read-only tools. Their `start_date` an
 
 - `week-12.json`: 210 minutes of assignments and 210 known available minutes. All work can fit on or before its deadline.
 - `over-capacity.json`: 150 minutes of assignments, 30 available minutes on November 22, zero on November 23, and unknown availability on November 24. At least 120 minutes must remain unscheduled.
+- `week-14.json`: 240 minutes of work due December 2-3 and 240 minutes available December 1-3. All work fits before its deadlines.
+- `week-14-limited.json`: 240 minutes of work, 30 available minutes on December 1, zero on December 2, and unknown availability on December 3. The schedule retains 210 minutes as unfinished.
 
 Input fields:
 

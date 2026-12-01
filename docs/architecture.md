@@ -52,3 +52,9 @@ flowchart TD
 ```
 
 The application does not choose tools by matching request keywords or call the tools in a fixed sequence. It executes the model's returned `tool_calls`. A five-round/eight-call budget prevents indefinite repetition. This is a bounded C-level tool-calling workflow, without claiming the autonomous planning or research requirements of Level A.
+
+## Connected agent scheduling (Week 14)
+
+`--agent --schedule` adds a completion check in `src/agent-schedule.mjs`. It accepts one pair of successful results with matching dates and known assignment coverage. The existing priority model, allocator, and validator then turn the retrieved data into the displayed schedule. Missing calls or mismatched ranges block the plan rather than triggering a hidden file read.
+
+Unexpected tool exceptions become structured errors. The latest result for each selected tool determines whether its earlier failure recovered; unresolved failures produce a failed status and nonzero CLI exit. The final trace includes scheduling and priority events. See [the Week 14 workflow](agent-workflow.md) for the full diagram and demonstrations.

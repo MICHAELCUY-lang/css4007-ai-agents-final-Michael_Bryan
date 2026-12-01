@@ -1,5 +1,15 @@
 import {complete} from './model-client.mjs';
 import {createStudyTools} from './study-tools.mjs';
+import {createStudyPlan, formatStudyPlan} from './study-planner.mjs';
+import {scheduleDataFromTools} from './agent-schedule.mjs';
+
+function unresolvedFailures(trace) {
+  const latest = new Map();
+  for (const event of trace) {
+    if (event.type === 'tool_result') latest.set(event.name, event);
+  }
+  return [...latest.values()].filter(event => !event.result.ok);
+}
 
 function missingDataNotes(trace) {
   const unknown = new Map();
@@ -21,6 +31,7 @@ function missingDataNotes(trace) {
 export async function runStudyAgent(request, {
   chat = complete, tools = createStudyTools(), onEvent = () => {},
   maxRounds = 5, maxToolCalls = 8,
+  schedule = false,
 } = {}) {
   if (typeof request !== 'string' || !request.trim() || request.length > 2_000) {
     throw new Error('Enter a study request between 1 and 2,000 characters.');
@@ -29,6 +40,7 @@ export async function runStudyAgent(request, {
       || !Number.isInteger(maxToolCalls) || maxToolCalls < 1 || maxToolCalls > 20) {
     throw new Error('Agent limits must be 1-10 model rounds and 1-20 tool calls.');
   }
+  if (typeof schedule !== 'boolean') throw new Error('schedule must be a boolean.');
   const trace = [];
   const record = async event => {
     const entry = {time: new Date().toISOString(), ...event};
@@ -53,26 +65,60 @@ unknown coverage. Missing availability is unknown, not zero. If a tool reports a
 error, explain it or correct invalid arguments. Do not claim the lookup succeeded.
 Use assignment titles exactly as returned and quote the returned totals accurately.
 Summarize actual retrieved facts concisely. For a timetable, describe the constraints;
-the separate --plan command produces a validated schedule.`},
+the separate --plan command produces a validated schedule.
+After DATA_UNAVAILABLE, explain that the data file needs checking instead of retrying
+the same failed lookup. Correct INVALID_ARGUMENTS only when the requested dates are known.
+${schedule ? 'A validated schedule is requested. Retrieve BOTH tools for the SAME stated date range, then finish tool selection. The program will build and validate the timetable from those results. Do not invent session dates or durations.' : ''}`},
     {role: 'user', content: request.trim()},
   ];
   let callCount = 0;
-  await record({type: 'agent_start', request_characters: request.trim().length});
+  let modelCalls = 0;
+  await record({type: 'agent_start', request_characters: request.trim().length, schedule_requested: schedule});
   try {
     for (let round = 1; round <= maxRounds; round++) {
+      modelCalls++;
       const reply = await chat(messages, tools.definitions, {temperature: 0});
       if (typeof reply?.text !== 'string' || !Array.isArray(reply.toolCalls)) {
         throw new Error('The model returned a malformed agent response.');
       }
       await record({type: 'model_response', round, tool_calls: reply.toolCalls, answer_characters: reply.text.length});
       if (!reply.toolCalls.length) {
-        if (!reply.text.trim()) throw new Error('The model returned no answer.');
-        await record({type: 'agent_complete', model_rounds: round, tool_calls: callCount});
+        if (!reply.text.trim() && !schedule) throw new Error('The model returned no answer.');
         const notes = missingDataNotes(trace);
         const modelAnswer = reply.text.trim();
+        let answer = notes ? `${modelAnswer}\n\n${notes}` : modelAnswer;
+        let status = 'completed';
+        let details = {};
+        const failures = unresolvedFailures(trace);
+        if (failures.length) {
+          status = 'failed';
+          answer = 'The requested study data is unavailable or a lookup failed.\n'
+            + failures.map(event => `- ${event.name}: ${event.result.error.code}: ${event.result.error.message}`).join('\n');
+          details = {errors: failures.map(event => ({tool: event.name, ...event.result.error}))};
+        } else if (schedule) {
+          const input = scheduleDataFromTools(trace);
+          if (input.error) {
+            status = 'blocked';
+            answer = input.error.message;
+            details = {schedule_error: input.error};
+            await record({type: 'schedule_blocked', ...input.error});
+          } else {
+            await record({type: 'schedule_start', start_date: input.data.start_date, end_date: input.data.end_date});
+            const plan = await createStudyPlan(input.data, async (...args) => {
+              modelCalls++;
+              const priority = await chat(...args);
+              await record({type: 'priority_response', answer_characters: priority.text?.length ?? 0});
+              return priority;
+            });
+            details = {plan, plan_data: input.data};
+            answer = formatStudyPlan(plan, input.data);
+            await record({type: 'schedule_complete', totals: plan.totals, unknown_dates: plan.unknown_dates});
+          }
+        }
+        await record({type: 'agent_complete', status, model_rounds: round, model_calls: modelCalls, tool_calls: callCount});
         return {
-          answer: notes ? `${modelAnswer}\n\n${notes}` : modelAnswer,
-          model_answer: modelAnswer, model_rounds: round, tool_calls: callCount, trace,
+          answer, status, ...details,
+          model_answer: modelAnswer, model_rounds: round, model_calls: modelCalls, tool_calls: callCount, trace,
         };
       }
       if (callCount + reply.toolCalls.length > maxToolCalls) {
@@ -86,7 +132,14 @@ the separate --plan command produces a validated schedule.`},
       });
       for (const call of reply.toolCalls) {
         const started = performance.now();
-        const result = await tools.execute(call.name, call.arguments);
+        let result;
+        try {
+          result = await tools.execute(call.name, call.arguments);
+        } catch {
+          result = {ok: false, error: {
+            code: 'TOOL_EXECUTION_FAILED', message: 'The selected study tool failed during execution.',
+          }};
+        }
         callCount++;
         await record({type: 'tool_result', round, name: call.name, arguments: call.arguments, result, duration_ms: Math.round(performance.now() - started)});
         messages.push({role: 'tool', tool_name: call.name, content: JSON.stringify(result)});

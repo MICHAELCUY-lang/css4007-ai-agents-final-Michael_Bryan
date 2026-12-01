@@ -2,7 +2,7 @@
 
 ## Study Planner Agent
 
-The Week 13 application adds LLM-selected assignment and study-capacity tools. In `--agent` mode, the model chooses either tool, both tools, or no tools; the program executes the chosen calls and returns their actual results to the model. The separate `--plan` mode creates validated schedules from a JSON file. The project targets Level C. See the [proposal](reports/proposal.md) and [tool integration guide](docs/tool-integration.md).
+The Week 14 application connects model-selected tools to validated scheduling. In `--agent` mode, the model chooses assignment/capacity tools or answers directly. Add `--schedule` to build a timetable from matching successful tool results. The separate `--plan` mode still schedules directly from a JSON file. The project targets Level C. See the [workflow guide](docs/agent-workflow.md), [proposal](reports/proposal.md), and [tool definitions](docs/tool-integration.md).
 
 Install [Ollama](https://ollama.com/download) and use Node.js 22 or later. Start Ollama, then run these commands from the repository root.
 
@@ -14,6 +14,7 @@ node src/cli.mjs --plan data/week-12.json
 node src/cli.mjs --plan data/over-capacity.json --json
 node src/cli.mjs --agent "Which assignments are due from 2026-11-22 to 2026-11-24?"
 node src/cli.mjs --agent "Bandingkan total beban tugas dan waktu belajar tersedia dari 2026-11-22 sampai 2026-11-24."
+node src/cli.mjs --agent "Buat jadwal belajar tugas saya dari 2026-12-01 sampai 2026-12-03 berdasarkan tugas dan waktu tersedia." --schedule --data data/week-14.json
 node --test
 ```
 
@@ -25,9 +26,17 @@ The tested default model is `qwen3:0.6b`. To change the model or endpoint, copy 
 
 `--agent` registers `list_assignments(start_date, end_date)` and `get_study_capacity(start_date, end_date)` with the model. Dates are inclusive and limited to a 31-day range. Tools read one validated local-data snapshot per request. Supply another file with `--data data/over-capacity.json`. The file uses the same schema as the schedule examples.
 
-The model receives the real tool result or an error. Human-readable output also includes exact tool facts, and missing-data notes are added even when the model omits them. The model's prose can paraphrase titles or make other mistakes; the displayed tool records remain the source of truth. Use `--plan` for validated session dates and minutes.
+The model receives real tool results or errors. Human-readable output also includes exact facts and missing-data notes. The model's prose can paraphrase titles or make mistakes. Use `--agent --schedule` for a validated timetable from retrieved data, or `--plan` for a timetable from a file. Unresolved tool failures produce status `failed`; missing or incomplete scheduling inputs produce `blocked`. Both exit with code 1 and retain their trace.
 
 Each agent request writes observable execution events to `.private/traces/<unique-id>.jsonl`. These files are ignored by Git. Use `--trace path/to/new-file.jsonl` to choose a path or `--json` to inspect the answer and events together. Existing log files are not overwritten. Logs contain selected tool arguments and data results, without model reasoning or raw request text. Export only synthetic or approved data when sharing a trace.
+
+### Agent workflow (Week 14)
+
+`--agent --schedule` requires matching successful assignment and capacity results before requesting AI priorities. Session allocation and validation then use only those retrieved records. Incomplete assignment coverage blocks a schedule; missing availability leaves days unused and is reported. A corrected failed call can recover, while an unresolved error cannot be presented as a completed lookup.
+
+Use `--data data/week-14.json` for the current synthetic demonstration. The limited fixture `data/week-14-limited.json` produces 30 scheduled minutes, 210 remaining minutes, and an unknown day. The historical default data file remains `data/week-12.json`. See the [workflow guide](docs/agent-workflow.md) for commands, status values, and trace events.
+
+Run `node scripts/live-workflow-check.mjs` to reproduce the six real-model checks. The [Week 14 results](reports/evidence/week-14-live-workflow.json), [automated tests](reports/evidence/week-14-tests.txt), and [weekly report](reports/week-14.md) record the current milestone.
 
 ### Structured schedules
 
