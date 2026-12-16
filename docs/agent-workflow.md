@@ -39,9 +39,11 @@ The `--data` option matters: the agent's historical default fixture remains `dat
 | `failed` | A selected tool has an unresolved failure | 1 |
 | `blocked` | A schedule lacks one matching pair of successful results or complete assignment coverage | 1 |
 
-A failed tool returns a structured error to the model. Unexpected tool exceptions become `TOOL_EXECUTION_FAILED` without exposing internal paths. An invalid call followed by a successful correction of the same tool is treated as recovered, while the earlier error remains in the trace. Unresolved failures replace an unsupported model claim of success in the displayed answer. The raw model text remains separately available as `model_answer` in JSON.
+A failed tool returns a structured error to the model. Unexpected tool exceptions become `TOOL_EXECUTION_FAILED` without exposing internal paths. Invalid arguments or mismatched scheduling dates can recover after a corrected call. Other failures are resolved only by success for the same tool and arguments, so a different date range cannot hide them. Earlier errors remain in the trace. Unresolved failures replace an unsupported model claim of success in the displayed answer. The raw model text remains separately available as `model_answer` in JSON.
 
 Schedule mode does not bypass a missing call by reading the data file itself. Different ranges are not merged, and unknown assignment coverage blocks a complete-workload schedule. Unknown availability can produce a partial allocation using only known days. Invalid priorities or model/API errors stop the run without accepting a schedule.
+
+Since the Week 16 evaluation, schedule mode requires explicit ISO dates in the request and rejects model-selected dates that differ from that range. No dates, more than two distinct dates, invalid calendar dates, reversed dates, or a range longer than 31 days are blocked before model access. One distinct date means one calendar day.
 
 The selection loop is bounded by five model rounds and eight tool calls. A successful nonempty schedule adds one structured priority request, so the default maximum is six model calls. `model_rounds` counts the selection conversation; `model_calls` also counts priority generation.
 

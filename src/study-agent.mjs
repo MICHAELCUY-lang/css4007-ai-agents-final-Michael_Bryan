@@ -1,19 +1,13 @@
-import {complete} from './model-client.mjs';
-import {createStudyTools} from './study-tools.mjs';
+import {complete, validateChatReply} from './model-client.mjs';
+import {createStudyTools, validateToolResult} from './study-tools.mjs';
 import {createStudyPlan, formatStudyPlan} from './study-planner.mjs';
-import {scheduleDataFromTools} from './agent-schedule.mjs';
-
-function unresolvedFailures(trace) {
-  const latest = new Map();
-  for (const event of trace) {
-    if (event.type === 'tool_result') latest.set(event.name, event);
-  }
-  return [...latest.values()].filter(event => !event.result.ok);
-}
+import {requestedScheduleRange, scheduleDataFromTools} from './agent-schedule.mjs';
+import {unresolvedFailures, latestToolResults} from './tool-state.mjs';
+import {datesInRange} from './plan-validation.mjs';
 
 function missingDataNotes(trace) {
   const unknown = new Map();
-  for (const event of trace) {
+  for (const event of latestToolResults(trace)) {
     if (event.type !== 'tool_result' || !event.result.ok) continue;
     const dates = unknown.get(event.name) ?? new Set();
     for (const date of event.result.data.unknown_dates) dates.add(date);
@@ -74,13 +68,19 @@ ${schedule ? 'A validated schedule is requested. Retrieve BOTH tools for the SAM
   let callCount = 0;
   let modelCalls = 0;
   await record({type: 'agent_start', request_characters: request.trim().length, schedule_requested: schedule});
+  const requested = schedule ? requestedScheduleRange(request) : {};
+  if (requested.error) {
+    await record({type: 'schedule_blocked', ...requested.error});
+    await record({type: 'agent_complete', status: 'blocked', model_rounds: 0, model_calls: 0, tool_calls: 0});
+    return {
+      answer: requested.error.message, status: 'blocked', schedule_error: requested.error,
+      model_answer: '', model_rounds: 0, model_calls: 0, tool_calls: 0, trace,
+    };
+  }
   try {
     for (let round = 1; round <= maxRounds; round++) {
       modelCalls++;
-      const reply = await chat(messages, tools.definitions, {temperature: 0});
-      if (typeof reply?.text !== 'string' || !Array.isArray(reply.toolCalls)) {
-        throw new Error('The model returned a malformed agent response.');
-      }
+      const reply = validateChatReply(await chat(messages, tools.definitions, {temperature: 0}));
       await record({type: 'model_response', round, tool_calls: reply.toolCalls, answer_characters: reply.text.length});
       if (!reply.toolCalls.length) {
         if (!reply.text.trim() && !schedule) throw new Error('The model returned no answer.');
@@ -134,10 +134,30 @@ ${schedule ? 'A validated schedule is requested. Retrieve BOTH tools for the SAM
         const started = performance.now();
         let result;
         try {
-          result = await tools.execute(call.name, call.arguments);
+          if (schedule && ['list_assignments', 'get_study_capacity'].includes(call.name)) {
+            try {
+              datesInRange(call.arguments.start_date, call.arguments.end_date);
+            } catch (error) {
+              result = {ok: false, error: {code: 'INVALID_ARGUMENTS', message: error.message}};
+            }
+            if (!result && (call.arguments.start_date !== requested.range.start_date
+                || call.arguments.end_date !== requested.range.end_date)) {
+              result = {ok: false, error: {
+                code: 'DATE_RANGE_MISMATCH', message: 'Use the exact planning dates supplied in the request.',
+              }};
+            }
+          }
+          result ??= await tools.execute(call.name, call.arguments);
         } catch {
           result = {ok: false, error: {
             code: 'TOOL_EXECUTION_FAILED', message: 'The selected study tool failed during execution.',
+          }};
+        }
+        try {
+          validateToolResult(call.name, call.arguments, result);
+        } catch {
+          result = {ok: false, error: {
+            code: 'INVALID_TOOL_RESULT', message: 'The selected study tool returned invalid data. No result was accepted.',
           }};
         }
         callCount++;
@@ -147,7 +167,7 @@ ${schedule ? 'A validated schedule is requested. Retrieve BOTH tools for the SAM
     }
     throw new Error(`Agent stopped at the limit of ${maxRounds} model rounds.`);
   } catch (error) {
-    await record({type: 'agent_error', message: error.message});
+    await record({type: 'agent_error', code: error.code || 'AGENT_ERROR', message: error.message});
     throw error;
   }
 }

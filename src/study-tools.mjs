@@ -33,6 +33,37 @@ function validateArguments(args) {
   return datesInRange(args.start_date, args.end_date);
 }
 
+export function validateToolResult(name, args, result) {
+  if (result?.ok === false && typeof result.error?.code === 'string'
+      && result.error.code && typeof result.error?.message === 'string' && result.error.message) return result;
+  if (result?.ok !== true || !result.data || typeof result.data !== 'object') {
+    throw new Error('Malformed tool result.');
+  }
+  const dates = validateArguments(args);
+  const data = result.data;
+  if (data.start_date !== args.start_date || data.end_date !== args.end_date
+      || !Array.isArray(data.unknown_dates) || new Set(data.unknown_dates).size !== data.unknown_dates.length
+      || data.unknown_dates.some(date => !dates.includes(date))
+      || data.complete !== (data.unknown_dates.length === 0)) throw new Error('Invalid result coverage.');
+  if (name === 'list_assignments') {
+    validateStudyData({...args, assignments: data.assignments, availability: []});
+    if (data.assignments.some(item => item.deadline < args.start_date || item.deadline > args.end_date)
+        || data.estimated_minutes !== data.assignments.reduce((sum, item) => sum + item.estimated_minutes, 0)) {
+      throw new Error('Invalid assignment result.');
+    }
+  } else if (name === 'get_study_capacity') {
+    validateStudyData({...args, assignments: [], availability: data.days});
+    const missing = dates.filter(date => !data.days.some(day => day.date === date));
+    if (data.available_minutes !== data.days.reduce((sum, day) => sum + day.minutes, 0)
+        || missing.length !== data.unknown_dates.length || missing.some(date => !data.unknown_dates.includes(date))) {
+      throw new Error('Invalid capacity result.');
+    }
+  } else {
+    throw new Error('Unregistered tool result.');
+  }
+  return result;
+}
+
 export function createStudyTools({
   dataFile = new URL('../data/week-12.json', import.meta.url),
   loadData = async () => JSON.parse(await readFile(dataFile, 'utf8')),

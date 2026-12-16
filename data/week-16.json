@@ -1,0 +1,15 @@
+{
+  "start_date": "2026-12-17",
+  "end_date": "2026-12-20",
+  "assignments": [
+    {"id": "ai-evaluation", "title": "AI evaluation summary", "course": "CSS4007", "deadline": "2026-12-18", "estimated_minutes": 60},
+    {"id": "devops-defense", "title": "DevOps defense preparation", "course": "DevOps", "deadline": "2026-12-19", "estimated_minutes": 90},
+    {"id": "ai-demo", "title": "Practice agent demonstration", "course": "CSS4007", "deadline": "2026-12-20", "estimated_minutes": 30}
+  ],
+  "availability": [
+    {"date": "2026-12-17", "minutes": 90},
+    {"date": "2026-12-18", "minutes": 30},
+    {"date": "2026-12-19", "minutes": 60},
+    {"date": "2026-12-20", "minutes": 60}
+  ]
+}

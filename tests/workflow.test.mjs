@@ -15,6 +15,7 @@ const root = new URL('../', import.meta.url);
 const data = JSON.parse(await readFile(new URL('../data/week-14.json', import.meta.url), 'utf8'));
 const limited = JSON.parse(await readFile(new URL('../data/week-14-limited.json', import.meta.url), 'utf8'));
 const range = {start_date: '2026-12-01', end_date: '2026-12-03'};
+const scheduleRequest = 'Build a schedule from 2026-12-01 to 2026-12-03.';
 const order = data.assignments.map(item => item.id);
 const call = (name, arguments_ = range) => ({name, arguments: arguments_});
 const reply = (text = '', toolCalls = []) => ({text, toolCalls});
@@ -49,7 +50,7 @@ test('agent builds a validated schedule using only matching tool results', async
 });
 
 test('limited capacity produces an honest partial allocation with unknown dates', async () => {
-  const result = await runStudyAgent('Build a schedule.', {schedule: true, tools: toolsFor(limited), chat: scheduleChat()});
+  const result = await runStudyAgent(scheduleRequest, {schedule: true, tools: toolsFor(limited), chat: scheduleChat()});
   assert.equal(result.status, 'completed');
   assert.equal(result.plan.totals.scheduled_minutes, 30);
   assert.equal(result.plan.totals.remaining_minutes, 210);
@@ -59,7 +60,7 @@ test('limited capacity produces an honest partial allocation with unknown dates'
 
 test('schedule mode cannot bypass a missing tool by reading the input directly', async () => {
   let calls = 0;
-  const result = await runStudyAgent('Build a schedule.', {
+  const result = await runStudyAgent(scheduleRequest, {
     schedule: true, tools: toolsFor(data),
     chat: async () => calls++ ? reply('All done!') : reply('', [call('list_assignments')]),
   });
@@ -70,18 +71,19 @@ test('schedule mode cannot bypass a missing tool by reading the input directly',
   assert.doesNotMatch(result.answer, /All done/);
 });
 
-test('different requested ranges cannot be combined into a schedule', async () => {
-  const result = await runStudyAgent('Build a schedule.', {
+test('a model call outside the requested range cannot be used in a schedule', async () => {
+  const result = await runStudyAgent(scheduleRequest, {
     schedule: true, tools: toolsFor(data),
     chat: scheduleChat([call('list_assignments'), call('get_study_capacity', {...range, start_date: '2026-12-02'})]),
   });
-  assert.equal(result.status, 'blocked');
+  assert.equal(result.status, 'failed');
+  assert.equal(result.errors[0].code, 'DATE_RANGE_MISMATCH');
   assert.equal(result.plan, undefined);
 });
 
 test('unknown assignment coverage blocks a claim that all workload was scheduled', async () => {
   const outside = {start_date: '2026-12-04', end_date: '2026-12-05'};
-  const result = await runStudyAgent('Build a schedule.', {
+  const result = await runStudyAgent('Build a schedule from 2026-12-04 to 2026-12-05.', {
     schedule: true, tools: toolsFor(data),
     chat: scheduleChat([call('list_assignments', outside), call('get_study_capacity', outside)]),
   });
@@ -91,7 +93,7 @@ test('unknown assignment coverage blocks a claim that all workload was scheduled
 
 test('a corrected invalid call is retained in the trace and does not block a recovered plan', async () => {
   let turns = 0;
-  const result = await runStudyAgent('Build a schedule.', {
+  const result = await runStudyAgent(scheduleRequest, {
     schedule: true, tools: toolsFor(data),
     chat: async (messages, definitions, options) => {
       if (options?.format) return reply(JSON.stringify({assignment_order: order}));
@@ -140,7 +142,7 @@ test('unexpected tool exceptions become structured failures returned to the mode
 test('invalid model priorities never produce an accepted schedule', async () => {
   const events = [];
   let turns = 0;
-  await assert.rejects(runStudyAgent('Build a schedule.', {
+  await assert.rejects(runStudyAgent(scheduleRequest, {
     schedule: true, tools: toolsFor(data), onEvent: event => events.push(event),
     chat: async (messages, definitions, options) => {
       if (options?.format) return reply(JSON.stringify({assignment_order: ['invented']}));
@@ -152,7 +154,7 @@ test('invalid model priorities never produce an accepted schedule', async () => 
 });
 
 test('schedule mode does not require an unused free-text acknowledgement', async () => {
-  const result = await runStudyAgent('Build a schedule.', {schedule: true, tools: toolsFor(data), chat: scheduleChat(toolCalls, '')});
+  const result = await runStudyAgent(scheduleRequest, {schedule: true, tools: toolsFor(data), chat: scheduleChat(toolCalls, '')});
   assert.equal(result.status, 'completed');
   assert.equal(result.plan.totals.scheduled_minutes, 240);
 });
@@ -175,7 +177,7 @@ test('CLI schedule mode completes the native-tool and structured-priority HTTP w
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const directory = await mkdtemp(join(tmpdir(), 'study-workflow-'));
-  const result = await run(process.execPath, ['src/cli.mjs', '--agent', 'Make a schedule.', '--schedule', '--data', 'data/week-14.json', '--json', '--trace', join(directory, 'trace.jsonl')], {
+  const result = await run(process.execPath, ['src/cli.mjs', '--agent', scheduleRequest, '--schedule', '--data', 'data/week-14.json', '--json', '--trace', join(directory, 'trace.jsonl')], {
     cwd: root, env: {...process.env, OLLAMA_URL: `http://127.0.0.1:${server.address().port}`, LLM_MODEL: 'test-model'},
   });
   const output = JSON.parse(result.stdout);
@@ -196,7 +198,7 @@ test('CLI reports a blocked workflow with a nonzero exit and a completed trace',
   t.after(() => new Promise(resolve => server.close(resolve)));
   const directory = await mkdtemp(join(tmpdir(), 'study-blocked-'));
   const traceFile = join(directory, 'trace.jsonl');
-  await assert.rejects(run(process.execPath, ['src/cli.mjs', '--agent', 'Make a schedule.', '--schedule', '--json', '--trace', traceFile], {
+  await assert.rejects(run(process.execPath, ['src/cli.mjs', '--agent', scheduleRequest, '--schedule', '--json', '--trace', traceFile], {
     cwd: root, env: {...process.env, OLLAMA_URL: `http://127.0.0.1:${server.address().port}`, LLM_MODEL: 'test-model'},
   }), error => {
     assert.equal(error.code, 1);

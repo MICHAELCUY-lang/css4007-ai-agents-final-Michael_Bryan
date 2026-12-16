@@ -67,6 +67,8 @@ Week 13 implementation: `--agent` registers both data tools, executes the model'
 
 Week 14 implementation (December 1): `--agent --schedule` creates a validated timetable only after matching successful data-tool results. Unresolved tool errors and incomplete planning inputs produce explicit failure/blocked outcomes, and corrected calls can recover. The live evaluation uses the existing Qwen3 0.6B model.
 
+Weeks 15-16 update (completed December 17): strengthened response/time-out validation, per-range failure recovery, tool-result validation, and explicit scheduling-date checks. The initial twelve-case evaluation passed eleven cases; its missing-date failure led to a pre-model date gate. The final matrix passed all twelve cases, alongside 82 automated tests. Full results and limits are recorded in `reports/evaluation.md`. The reliability milestone was completed during Week 16 rather than its originally planned Week 15 window.
+
 ## Example Requests
 
 1. “Which assignments are due from November 16 to November 22, 2026?”

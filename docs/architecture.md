@@ -57,4 +57,10 @@ The application does not choose tools by matching request keywords or call the t
 
 `--agent --schedule` adds a completion check in `src/agent-schedule.mjs`. It accepts one pair of successful results with matching dates and known assignment coverage. The existing priority model, allocator, and validator then turn the retrieved data into the displayed schedule. Missing calls or mismatched ranges block the plan rather than triggering a hidden file read.
 
-Unexpected tool exceptions become structured errors. The latest result for each selected tool determines whether its earlier failure recovered; unresolved failures produce a failed status and nonzero CLI exit. The final trace includes scheduling and priority events. See [the Week 14 workflow](agent-workflow.md) for the full diagram and demonstrations.
+Unexpected tool exceptions become structured errors. Results are tracked for each lookup (tool and arguments); unresolved failures produce a failed status and nonzero CLI exit. The final trace includes scheduling and priority events. See [the agent workflow](agent-workflow.md) for the full diagram and demonstrations.
+
+## Reliability and evaluation (Weeks 15-16)
+
+The provider timeout covers both connection and response-body reading. Truncated generations and malformed tool-call batches are rejected. The agent checks returned records and totals before trusting a successful result. `src/tool-state.mjs` tracks each lookup by tool name and arguments, which prevents another range's success from masking a failure or an old success from replacing a newer failure.
+
+Schedule mode extracts an explicit ISO date range from the request before calling the model. The model still selects the registered tools, but their dates must match the requested planning range. Missing or invalid dates return a blocked status without model access. The twelve-case matrix includes distinct workload/capacity totals, English and Indonesian schedules, incomplete data, unavailable files, no-tool advice, and the missing-date gate. See [evaluation results](../reports/evaluation.md).

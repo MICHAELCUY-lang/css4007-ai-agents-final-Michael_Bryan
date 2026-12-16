@@ -32,6 +32,8 @@ Add `--env-file=.env` immediately after `node` when using environment overrides.
 | `INVALID_ARGUMENTS` | Reject invalid dates, ranges, missing fields, and extra arguments before reading the file; send the error to the model |
 | `UNKNOWN_TOOL` | Reject any name outside the registry, including inherited object-property names |
 | `DATA_UNAVAILABLE` | Send a structured failure when the file is missing or invalid; never manufacture records |
+| `INVALID_TOOL_RESULT` | Reject inconsistent records, totals, coverage, or dates before returning a success to the model |
+| `DATE_RANGE_MISMATCH` | In schedule mode, reject a lookup outside the user's explicit planning dates before reading data |
 | Repeated calls | Stop after five model rounds or eight calls and record an error |
 | Model/API failure | Record the error and exit with a failure status |
 

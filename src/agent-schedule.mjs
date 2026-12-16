@@ -1,8 +1,23 @@
-import {validateStudyData} from './plan-validation.mjs';
+import {datesInRange, validateStudyData} from './plan-validation.mjs';
+import {latestToolResults} from './tool-state.mjs';
+
+export function requestedScheduleRange(request) {
+  const dates = [...new Set(request.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [])];
+  if (!dates.length || dates.length > 2) {
+    return {error: {code: 'SCHEDULE_DATES_REQUIRED', message: 'Please specify one planning range using YYYY-MM-DD start and end dates.'}};
+  }
+  const start_date = dates[0], end_date = dates[1] ?? dates[0];
+  try {
+    datesInRange(start_date, end_date);
+  } catch (error) {
+    return {error: {code: 'INVALID_SCHEDULE_DATES', message: error.message}};
+  }
+  return {range: {start_date, end_date}};
+}
 
 export function scheduleDataFromTools(trace) {
   const ranges = new Map();
-  for (const event of trace) {
+  for (const event of latestToolResults(trace)) {
     if (event.type !== 'tool_result' || !event.result.ok
         || !['list_assignments', 'get_study_capacity'].includes(event.name)) continue;
     const data = event.result.data;

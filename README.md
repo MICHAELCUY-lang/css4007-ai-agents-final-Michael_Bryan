@@ -2,7 +2,7 @@
 
 ## Study Planner Agent
 
-The Week 14 application connects model-selected tools to validated scheduling. In `--agent` mode, the model chooses assignment/capacity tools or answers directly. Add `--schedule` to build a timetable from matching successful tool results. The separate `--plan` mode still schedules directly from a JSON file. The project targets Level C. See the [workflow guide](docs/agent-workflow.md), [proposal](reports/proposal.md), and [tool definitions](docs/tool-integration.md).
+The Week 16 application uses model-selected assignment and capacity tools to answer study questions and build validated schedules. Add `--schedule` to `--agent` for a timetable based on retrieved records. Explicit planning dates, per-range failure tracking, response validation, and deadline/budget checks protect the final schedule. The project targets Level C. See the [evaluation](reports/evaluation.md), [workflow guide](docs/agent-workflow.md), and [tool definitions](docs/tool-integration.md).
 
 Install [Ollama](https://ollama.com/download) and use Node.js 22 or later. Start Ollama, then run these commands from the repository root.
 
@@ -15,6 +15,7 @@ node src/cli.mjs --plan data/over-capacity.json --json
 node src/cli.mjs --agent "Which assignments are due from 2026-11-22 to 2026-11-24?"
 node src/cli.mjs --agent "Bandingkan total beban tugas dan waktu belajar tersedia dari 2026-11-22 sampai 2026-11-24."
 node src/cli.mjs --agent "Buat jadwal belajar tugas saya dari 2026-12-01 sampai 2026-12-03 berdasarkan tugas dan waktu tersedia." --schedule --data data/week-14.json
+node src/cli.mjs --agent "Buat jadwal belajar tugas saya dari 2026-12-17 sampai 2026-12-20 berdasarkan tugas dan waktu tersedia." --schedule --data data/week-16.json
 node --test
 ```
 
@@ -34,7 +35,9 @@ Each agent request writes observable execution events to `.private/traces/<uniqu
 
 `--agent --schedule` requires matching successful assignment and capacity results before requesting AI priorities. Session allocation and validation then use only those retrieved records. Incomplete assignment coverage blocks a schedule; missing availability leaves days unused and is reported. A corrected failed call can recover, while an unresolved error cannot be presented as a completed lookup.
 
-Use `--data data/week-14.json` for the current synthetic demonstration. The limited fixture `data/week-14-limited.json` produces 30 scheduled minutes, 210 remaining minutes, and an unknown day. The historical default data file remains `data/week-12.json`. See the [workflow guide](docs/agent-workflow.md) for commands, status values, and trace events.
+The Week 14 fixtures remain reproducible historical examples. For the current demonstration, use `--data data/week-16.json`: 180 minutes of assignments and 240 available minutes. The limited fixture `data/week-16-limited.json` schedules 30 minutes, leaves 210 minutes unfinished, and identifies two unknown days. All records are synthetic. The historical default data file remains `data/week-12.json`.
+
+Schedule requests must contain one or two distinct `YYYY-MM-DD` dates in chronological order. One date means a single-day range. Missing, invalid, or ambiguous dates produce `blocked` before any model/tool call. The model cannot silently replace the requested range with another one. Relative dates such as “tomorrow” need explicit ISO dates for schedule mode.
 
 Run `node scripts/live-workflow-check.mjs` to reproduce the six real-model checks. The [Week 14 results](reports/evidence/week-14-live-workflow.json), [automated tests](reports/evidence/week-14-tests.txt), and [weekly report](reports/week-14.md) record the current milestone.
 
@@ -45,6 +48,10 @@ Run `node scripts/live-workflow-check.mjs` to reproduce the six real-model check
 The [example data](data/README.md) is synthetic. Edit the JSON to enter your own assignments and available minutes. The date range is inclusive and limited to 31 days. Deadlines mean the end of the named local calendar day. A missing availability day is unknown and cannot be used; zero explicitly means no time. Sessions are at most 60 minutes and use daily budgets, without times of day or break tracking. The allocator uses the earliest known time before each task's deadline; it does not model personal preferences, prerequisites, or breaks. Direct study advice is free text and is not checked as a schedule.
 
 ### Verification
+
+`node --test` currently passes 82 tests, including 72 application tests and 10 inherited starter tests. Run `node scripts/evaluate-agent.mjs` (or `npm run evaluate`) for the Week 16 matrix: 12 passing cases, with 11 invoking the real model and one checking the missing-date gate without model access. Results and timings are recorded in [the evaluation report](reports/evaluation.md) and [JSON evidence](reports/evidence/week-16-evaluation.json). This is a fixed-fixture evaluation of the configured Qwen3 0.6B model, not a guarantee for all prompts or models.
+
+The [reliability notes](docs/reliability.md) describe timeout/truncation checks, malformed call/result rejection, and recovery scoped to the actual lookup. The [demo and defense guide](docs/defense.md) gives a ten-minute walkthrough and explanations of the main decisions.
 
 `node --test` runs repeatable application tests with simulated model responses, plus the inherited starter tests. For real-model evidence, start Ollama, pull the model, then run `node scripts/live-check.mjs` (or `node --env-file=.env scripts/live-check.mjs`). This checks one general question for a nonempty answer and both schedule examples against expected totals. It writes actual outputs, validation results, model name, server version, and timings to `reports/evidence/week-12-live.json`, replacing that file on each run. The Week 12 live run used `qwen3:0.6b`; the default 4B model was not tested in that run. The [initial live failures](reports/evidence/week-12-live-initial.json) explain why session allocation moved into application code.
 
