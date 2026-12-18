@@ -3,6 +3,13 @@ import {runStudyAgent} from '../src/study-agent.mjs';
 import {createStudyTools} from '../src/study-tools.mjs';
 import {defaultModel} from '../src/model-client.mjs';
 import {validatePlan} from '../src/plan-validation.mjs';
+import {resolve, dirname} from 'node:path';
+
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--output' || !args[1] || args[1].startsWith('--'))) {
+  throw new Error('Usage: node scripts/evaluate-agent.mjs [--output report.json]');
+}
+const output = args.length ? resolve(args[1]) : new URL('../reports/evidence/week-16-evaluation.json', import.meta.url);
 
 const baseUrl = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
 const response = await fetch(new URL('/api/version', baseUrl), {signal: AbortSignal.timeout(5_000)});
@@ -63,6 +70,6 @@ report.summary = {
   median_duration_ms: latencies[Math.floor(latencies.length / 2)],
   max_duration_ms: Math.max(...latencies),
 };
-await mkdir(new URL('../reports/evidence/', import.meta.url), {recursive: true});
-await writeFile(new URL('../reports/evidence/week-16-evaluation.json', import.meta.url), JSON.stringify(report, null, 2) + '\n');
+await mkdir(typeof output === 'string' ? dirname(output) : new URL('./', output), {recursive: true});
+await writeFile(output, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report.summary));

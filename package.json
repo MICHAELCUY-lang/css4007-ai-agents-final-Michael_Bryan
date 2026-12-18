@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "evaluate": "node scripts/evaluate-agent.mjs",
+    "final:check": "node scripts/final-check.mjs",
     "validate": "node scripts/validate.mjs",
     "proposal": "node scripts/validate-proposal.mjs",
     "report": "node scripts/validate-weekly-report.mjs",

@@ -24,3 +24,4 @@ jobs:
       - run: npm run validate
         env:
           REQUIRED_WEEK: ${{ inputs.required_week }}
+      - run: node scripts/final-check.mjs
