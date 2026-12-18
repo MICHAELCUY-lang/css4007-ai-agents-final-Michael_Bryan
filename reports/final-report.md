@@ -2,12 +2,13 @@
 
 ## Fork URL and Final Commit Hash
 
-Report candidate prepared December 17, 2026, after the Week 16 evaluation.
+Final source/report package prepared December 18, 2026, following the final automated and real-model verification.
 
 - Fork: [MICHAELCUY-lang/css4007-ai-agents-final-Michael_Bryan](https://github.com/MICHAELCUY-lang/css4007-ai-agents-final-Michael_Bryan).
-- Evaluated source and evidence revision: [`f4e0491ed80fb686bc019eff1b6e86f96e134ba7`](https://github.com/MICHAELCUY-lang/css4007-ai-agents-final-Michael_Bryan/commit/f4e0491ed80fb686bc019eff1b6e86f96e134ba7).
+- Verified source, setup, and final evidence revision: [`010a52ffda0fc2be017b1a715acbfde469620539`](https://github.com/MICHAELCUY-lang/css4007-ai-agents-final-Michael_Bryan/commit/010a52ffda0fc2be017b1a715acbfde469620539).
+- Final source/report snapshot: [`final-submission-2026-12-18`](https://github.com/MICHAELCUY-lang/css4007-ai-agents-final-Michael_Bryan/tree/final-submission-2026-12-18).
 
-Subsequent report-only commits do not change the evaluated source. At actual final submission, record the repository's current full hash using `git rev-parse HEAD` and submit it with the fork URL. Final submission and the oral defense have not yet taken place.
+The release reference includes the completed final reports. Resolve the exact full commit with `git rev-parse final-submission-2026-12-18`; the delivered `FINAL_SUBMISSION-<short-hash>.txt` records it alongside the repository URL and archive SHA256. It is generated after committing so the commit hash does not refer to itself. The software/report delivery is complete; the student's course-portal submission and oral defense remain separate steps.
 
 ## Demonstrated Level and Functionality
 
@@ -22,8 +23,9 @@ Use Node.js 22+ and Ollama with `qwen3:0.6b`. No third-party npm packages or API
 ```powershell
 ollama pull qwen3:0.6b
 node --test
+node scripts/final-check.mjs
 node src/cli.mjs --agent "Buat jadwal belajar tugas saya dari 2026-12-17 sampai 2026-12-20 berdasarkan tugas dan waktu tersedia." --schedule --data data/week-16.json
-node scripts/evaluate-agent.mjs
+node scripts/evaluate-agent.mjs --output reports/evidence/final-evaluation.json
 ```
 
 Run from the repository root. On the existing Windows checkout, `scripts/start-ollama.ps1` starts the portable server. Set `OLLAMA_URL` or `LLM_MODEL` via an optional `.env` and use `node --env-file=.env` for overrides. See [README](../README.md) and [demo guide](../docs/defense.md).
@@ -36,7 +38,9 @@ Earlier live experiments showed arithmetic/deadline errors when the model genera
 
 ## Evaluation Results and Limitations
 
-All 82 automated tests passed: 72 application tests and 10 inherited starter tests. The final twelve-case evaluation passed all cases; eleven invoked the real Qwen3 0.6B model and one checked missing-date blocking without model access. The initial run passed 11/12; its invented-date failure motivated the final date gate. A normal schedule completed 180/180 minutes with 240 available, and the constrained example scheduled 30 minutes while reporting 210 unfinished.
+All 82 automated tests passed in the final verification: 72 application tests and 10 inherited starter tests. All twelve final evaluation cases passed; eleven invoked the real Qwen3 0.6B model and one checked missing-date blocking without model access. The earlier Week 16 initial run passed 11/12; its invented-date failure motivated the final date gate. A normal schedule completed 180/180 minutes with 240 available, and the constrained example scheduled 30 minutes while reporting 210 unfinished.
+
+Final rerun evidence: [final model evaluation](evidence/final-evaluation.json) and [82-test output](evidence/final-tests.txt). Earlier Week 16 results remain available for comparison.
 
 See [evaluation analysis](evaluation.md), [raw evaluation](evidence/week-16-evaluation.json), and [automated results](evidence/week-16-tests.txt). The small model still makes errors in raw free-text narratives and can choose incorrectly on unseen prompts. The displayed schedule is separately allocated and validated. Plans use daily budgets without times of day, breaks, prerequisites, or a complete overdue backlog. Data is synthetic local JSON; this evaluation does not demonstrate a university-system integration.
 

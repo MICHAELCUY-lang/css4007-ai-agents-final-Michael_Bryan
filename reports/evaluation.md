@@ -50,6 +50,8 @@ No Level A research presentation or autonomous-action evaluation is claimed. The
 
 ## Reproduce
 
+The final packaging verification on December 18 repeated the full suite (82/82) and the twelve-case matrix (12/12) using the same model and fixtures. See [final test output](evidence/final-tests.txt) and [final model results](evidence/final-evaluation.json). The final run recorded an upper-middle duration of 1,027 ms and maximum of 5,084 ms; startup/load conditions differ from the earlier warm run, so the timings are not a benchmark.
+
 Start Ollama with the configured model, then run from the repository root:
 
 ```powershell
